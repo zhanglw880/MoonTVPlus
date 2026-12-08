@@ -1,0 +1,55 @@
+name: Sync Upstream
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: '上游引用（分支或提交）'
+        required: false
+        default: 'main'
+      target_branch:
+        description: '推送到的目标分支'
+        required: false
+        default: 'sync/upstream'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "sync-bot"
+          git config user.email "sync-bot@users.noreply.github.com"
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream https://github.com/mtvpls/MoonTVPlus.git
+          git fetch upstream "${{ inputs.upstream_ref }}"
+          git log --oneline -3 "FETCH_HEAD"
+
+      - name: Merge upstream keeping local version on conflict
+        run: |
+          set -e
+          git merge --no-edit -X ours "FETCH_HEAD" || {
+            echo '--- merge failed, showing conflicts ---'
+            git status --short
+            exit 1
+          }
+
+      - name: Show merged version
+        run: |
+          echo "VERSION.txt: $(cat VERSION.txt 2>/dev/null || echo n/a)"
+          grep -m1 "version" package.json || true
+
+      - name: Push result branch
+        run: |
+          git push origin "HEAD:refs/heads/${{ inputs.target_branch }}" --force
+          echo "pushed to ${{ inputs.target_branch }}"
