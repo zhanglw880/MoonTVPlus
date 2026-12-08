@@ -1,6 +1,10 @@
 name: Sync Upstream
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'sync-trigger.txt'
   workflow_dispatch:
     inputs:
       upstream_ref:
@@ -32,7 +36,7 @@ jobs:
       - name: Fetch upstream
         run: |
           git remote add upstream https://github.com/mtvpls/MoonTVPlus.git
-          git fetch upstream "${{ inputs.upstream_ref }}"
+          git fetch upstream "${{ inputs.upstream_ref || 'main' }}"
           git log --oneline -3 "FETCH_HEAD"
 
       - name: Merge upstream keeping local version on conflict
@@ -47,9 +51,9 @@ jobs:
       - name: Show merged version
         run: |
           echo "VERSION.txt: $(cat VERSION.txt 2>/dev/null || echo n/a)"
-          grep -m1 "version" package.json || true
+          grep -m1 '"version"' package.json || true
 
       - name: Push result branch
         run: |
-          git push origin "HEAD:refs/heads/${{ inputs.target_branch }}" --force
-          echo "pushed to ${{ inputs.target_branch }}"
+          git push origin "HEAD:refs/heads/${{ inputs.target_branch || 'sync/upstream' }}" --force
+          echo "pushed to ${{ inputs.target_branch || 'sync/upstream' }}"
