@@ -14,7 +14,7 @@ on:
       target_branch:
         description: '推送到的目标分支'
         required: false
-        default: 'sync/upstream'
+        default: 'main'
 
 permissions:
   contents: write
@@ -52,8 +52,9 @@ jobs:
         run: |
           echo "VERSION.txt: $(cat VERSION.txt 2>/dev/null || echo n/a)"
           grep -m1 '"version"' package.json || true
+          git log --oneline -3
 
-      - name: Push result branch
+      - name: Push to target branch
         run: |
-          git push origin "HEAD:refs/heads/${{ inputs.target_branch || 'sync/upstream' }}" --force
-          echo "pushed to ${{ inputs.target_branch || 'sync/upstream' }}"
+          git push origin "HEAD:refs/heads/${{ inputs.target_branch || 'main' }}"
+          echo "pushed to ${{ inputs.target_branch || 'main' }}"
