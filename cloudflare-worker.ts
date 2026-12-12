@@ -26,6 +26,20 @@ interface Env {
   [key: string]: unknown;
 }
 
+// 带 hash 的静态资源（JS/CSS/字体/图片）长期缓存，避免浏览器每次回源校验。
+const STATIC_CACHE_PREFIX = '/_next/static/';
+
+function withStaticCache(res: Response, pathname: string): Response {
+  if (res.status !== 200 || !pathname.startsWith(STATIC_CACHE_PREFIX)) return res;
+  const headers = new Headers(res.headers);
+  headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -44,7 +58,8 @@ export default {
       return env.WATCH_ROOM.get(id).fetch(request);
     }
 
-    return openNextWorker.fetch(request, env, ctx);
+    const res = await openNextWorker.fetch(request, env, ctx);
+    return withStaticCache(res, url.pathname);
   },
 
   // 定时任务：直接内部打一次 /api/cron/<password>。
